@@ -138,3 +138,15 @@ export const logout = (req, res) => {
     message: "Logout successful.",
   });
 };
+
+
+export const getCurrentUser = (req, res) => {
+  return res.status(200).json({
+    user: {
+      id: req.user._id,
+      username: req.user.username,
+      email: req.user.email,
+    },
+  });
+};
+
