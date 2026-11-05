@@ -10,6 +10,9 @@ node_modules/
 temp/
 codes/
 
+# Uploaded test cases
+testcases/
+
 # Logs
 logs/
 *.log
