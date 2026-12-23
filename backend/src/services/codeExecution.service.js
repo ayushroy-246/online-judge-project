@@ -57,7 +57,7 @@ const compileCode = async (sourceCode, submissionId) => {
 };
 
 
-const executeCode = async (executableFile, submissionDir) => {
+const executeCode = async (executableFile, submissionDir, input) => {
     return new Promise((resolve) => {
         const program = spawn(executableFile, [], {
             cwd: submissionDir,
@@ -83,6 +83,10 @@ const executeCode = async (executableFile, submissionDir) => {
         program.stderr.on("data", (data) => {
             stderr += data.toString();
         });
+
+        // Send input to the submitted program
+        program.stdin.write(input);
+        program.stdin.end();
 
         program.on("error", (error) => {
             clearTimeout(timer);

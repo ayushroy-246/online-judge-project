@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const submissionSchema = new mongoose.Schema(
@@ -17,11 +16,6 @@ const submissionSchema = new mongoose.Schema(
     language: {
       type: String,
       enum: ["cpp", "java", "python"],
-      required: true,
-    },
-
-    sourceCode: {
-      type: String,
       required: true,
     },
 
