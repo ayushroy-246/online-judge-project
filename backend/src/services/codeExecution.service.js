@@ -57,7 +57,13 @@ const compileCode = async (sourceCode, submissionId) => {
 };
 
 
-const executeCode = async (executableFile, submissionDir, input) => {
+
+const executeCode = async (
+    executableFile,
+    submissionDir,
+    input,
+    timeLimitMs = 5000
+) => {
     return new Promise((resolve) => {
         const program = spawn(executableFile, [], {
             cwd: submissionDir,
@@ -68,23 +74,19 @@ const executeCode = async (executableFile, submissionDir, input) => {
         let stderr = "";
         let timedOut = false;
 
-        // Stop the program if it takes more than 5 seconds
         const timer = setTimeout(() => {
             timedOut = true;
             program.kill();
-        }, 5000);
+        }, timeLimitMs);
 
-        // Capture standard output
         program.stdout.on("data", (data) => {
             stdout += data.toString();
         });
 
-        // Capture standard error
         program.stderr.on("data", (data) => {
             stderr += data.toString();
         });
 
-        // Send input to the submitted program
         program.stdin.write(input);
         program.stdin.end();
 
@@ -100,8 +102,10 @@ const executeCode = async (executableFile, submissionDir, input) => {
         program.on("close", async (code) => {
             clearTimeout(timer);
 
-            // Save the generated output
-            const outputFile = path.join(submissionDir, "output.txt");
+            const outputFile = path.join(
+                submissionDir,
+                "output.txt"
+            );
 
             try {
                 await fs.writeFile(outputFile, stdout);
@@ -133,5 +137,6 @@ const executeCode = async (executableFile, submissionDir, input) => {
         });
     });
 };
+
 
 export { compileCode, executeCode };

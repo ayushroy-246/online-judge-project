@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 import fs from "fs/promises";
 import path from "path";
@@ -10,6 +11,13 @@ import {
     compileCode,
     executeCode
 } from "../services/codeExecution.service.js";
+
+
+// Normalize output before comparison
+const normalizeOutput = (output) => {
+    return output.trim().split(/\s+/).join(" ");
+};
+
 
 const createSubmission = async (req, res) => {
     let submission = null;
@@ -58,12 +66,46 @@ const createSubmission = async (req, res) => {
             });
         }
 
+        // Read test-case files
+        const testCaseDir = path.join(
+            process.cwd(),
+            "testcases",
+            `P${problem.problemNumber}`
+        );
+
+        const inputFile = path.join(testCaseDir, "input.txt");
+        const outputFile = path.join(testCaseDir, "output.txt");
+
+        const input = await fs.readFile(inputFile, "utf-8");
+        const expectedOutput = await fs.readFile(outputFile, "utf-8");
+
+        if (!input.trim() || !expectedOutput.trim()) {
+            return res.status(500).json({
+                success: false,
+                message: "Test-case files are empty."
+            });
+        }
+
+        // For our initial problem format, the first input value is T
+        const totalTestCases = Number(input.trim().split(/\s+/)[0]);
+
+        if (
+            !Number.isInteger(totalTestCases) ||
+            totalTestCases <= 0
+        ) {
+            return res.status(500).json({
+                success: false,
+                message: "Invalid test-case input format."
+            });
+        }
+
         // Create submission record
         submission = await Submission.create({
             userId: req.user._id,
             problemId,
             language,
-            verdict: "Pending"
+            verdict: "Pending",
+            totalTestCases
         });
 
         // Compile submitted code
@@ -85,18 +127,21 @@ const createSubmission = async (req, res) => {
             });
         }
 
-        // Execute compiled program
+        // Execute program with all test cases
         const startTime = Date.now();
 
         const execution = await executeCode(
             compilation.executableFile,
-            compilation.submissionDir
+            compilation.submissionDir,
+            input,
+            problem.timeLimitMs
         );
 
         const executionTimeMs = Date.now() - startTime;
 
         submission.executionTimeMs = executionTimeMs;
 
+        // Handle execution errors
         if (!execution.success) {
             submission.verdict =
                 execution.error === "Time Limit Exceeded" ? "TLE" : "RE";
@@ -112,14 +157,27 @@ const createSubmission = async (req, res) => {
             });
         }
 
-        // Execution successful, but test cases are not implemented yet
+        // Compare actual output with expected output
+        const actualOutput = normalizeOutput(execution.output);
+        const correctOutput = normalizeOutput(expectedOutput);
+
+        if (actualOutput === correctOutput) {
+            submission.verdict = "AC";
+            submission.passedTestCases = totalTestCases;
+        } else {
+            submission.verdict = "WA";
+            submission.passedTestCases = 0;
+        }
+
         await submission.save();
 
         return res.status(200).json({
             success: true,
-            message: "Code compiled and executed successfully.",
-            output: execution.output,
-            submission
+            message: submission.verdict === "AC"
+                ? "All test cases passed."
+                : "Wrong Answer.",
+            submission,
+            output: execution.output
         });
 
     } catch (error) {
